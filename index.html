@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Adempauze — BellyBliss</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#116b5d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Adempauze">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --primary:#116b5d;--primary-container:#3fa18f;--secondary:#7f562e;
+    --surface:#f6faf9;--surface-low:#eff5f4;--surface-lowest:#ffffff;
+    --on-surface:#1a2421;--on-surface-variant:#5c6f6a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  html{background:var(--surface);}
+  body{font-family:'Manrope',sans-serif;background:transparent;color:var(--on-surface);
+    display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:22px 22px 30px;overflow-x:hidden;}
+
+  /* background layers */
+  .bgvid{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:-3;opacity:0;
+    transition:opacity 1s linear;display:none;}
+  .bgvid.show{opacity:1;}
+  .aurora{position:fixed;inset:-25%;z-index:-3;filter:blur(70px);opacity:1;pointer-events:none;
+    background:
+      radial-gradient(46% 46% at 26% 28%, #7a3b1f88, transparent 70%),
+      radial-gradient(52% 52% at 74% 34%, #9a5a2e80, transparent 72%),
+      radial-gradient(48% 48% at 55% 82%, #4a2412aa, transparent 70%),
+      radial-gradient(38% 38% at 82% 78%, #b0742e55, transparent 70%),
+      linear-gradient(160deg, #241310 0%, #3a1d12 55%, #20120d 100%);
+    animation:drift 34s ease-in-out infinite alternate;}
+  @keyframes drift{from{transform:translate(-4%,-3%) scale(1.06)} to{transform:translate(5%,4%) scale(1.16)}}
+  .overlay{position:fixed;inset:0;z-index:-2;background:rgba(20,12,8,0.04);pointer-events:none;}
+
+  .topbar{width:100%;max-width:460px;display:flex;justify-content:space-between;align-items:center;}
+  .eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:.8rem;font-weight:700;color:var(--primary);
+    background:#e4efe9;padding:8px 16px;border-radius:9999px;box-shadow:0 6px 16px rgba(17,107,93,0.07);}
+  .gear{width:42px;height:42px;border-radius:50%;border:none;background:var(--surface-lowest);cursor:pointer;
+    display:flex;align-items:center;justify-content:center;color:var(--primary);box-shadow:0 6px 16px rgba(17,107,93,0.08);}
+  .gear:active{transform:scale(0.95);}
+
+  .phase{text-align:center;margin:30px 0 6px;height:54px;display:flex;flex-direction:column;justify-content:center;}
+  .phase-label{font-family:'Inter',sans-serif;font-weight:600;font-size:1.5rem;letter-spacing:-0.01em;color:#ffffff;
+    text-shadow:0 1px 18px rgba(0,0,0,0.5),0 1px 3px rgba(0,0,0,0.45);}
+  .phase-count{font-size:.9rem;color:rgba(255,255,255,0.92);font-weight:600;margin-top:2px;
+    text-shadow:0 1px 12px rgba(0,0,0,0.5);}
+
+  .stage{flex:1;width:100%;max-width:460px;display:flex;align-items:center;justify-content:center;min-height:230px;}
+  svg.viz{width:100%;height:auto;display:block;overflow:visible;}
+  .wave{fill:none;stroke:#d9e6e2;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;}
+  .wave-past{fill:none;stroke:url(#waveGrad);stroke-width:5.5;stroke-linecap:round;stroke-linejoin:round;opacity:.95;}
+  .guide{stroke:var(--primary);stroke-width:1.5;opacity:.12;}
+  .ball-glow{fill:rgba(17,107,93,0.16);}
+  .ball{fill:url(#ballGrad);}
+
+  .footer{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:6px;}
+  .start{font-family:'Inter',sans-serif;font-weight:600;font-size:.95rem;color:#fff;padding:12px 32px;border:none;
+    border-radius:9999px;cursor:pointer;background:linear-gradient(15deg,var(--primary) 0%,var(--primary-container) 100%);
+    box-shadow:0px 10px 22px rgba(17,107,93,0.25);transition:transform .15s ease;}
+  .start:active{transform:scale(0.96);}
+  .start.running{background:var(--surface-low);color:var(--primary);box-shadow:none;}
+  .cycles{font-size:.78rem;color:rgba(255,255,255,0.9);font-weight:600;height:16px;text-shadow:0 1px 12px rgba(0,0,0,0.5);}
+
+  /* settings sheet */
+  .backdrop{position:fixed;inset:0;background:rgba(18,40,35,0.28);opacity:0;pointer-events:none;
+    transition:opacity .25s ease;z-index:5;}
+  .backdrop.open{opacity:1;pointer-events:auto;}
+  .sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:480px;background:var(--surface-lowest);
+    border-radius:28px 28px 0 0;padding:14px 24px 30px;box-shadow:0 -20px 50px rgba(17,107,93,0.14);
+    transform:translateY(112%);transition:transform .32s cubic-bezier(.3,.8,.3,1);z-index:6;}
+  .sheet.open{transform:translateY(0);}
+  .handle{width:42px;height:5px;border-radius:9999px;background:var(--surface-low);margin:0 auto 18px;}
+  .sec-label{font-family:'Inter',sans-serif;font-size:.78rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;
+    color:var(--on-surface-variant);margin:18px 0 10px;}
+  .sec-label:first-of-type{margin-top:0;}
+
+  .techniques{display:flex;gap:10px;flex-wrap:wrap;}
+  .tech{font-family:'Manrope',sans-serif;font-weight:600;font-size:.85rem;padding:10px 16px;border-radius:9999px;border:none;
+    cursor:pointer;background:var(--surface-low);color:var(--on-surface-variant);transition:all .2s ease;}
+  .tech.active{background:var(--primary);color:#fff;box-shadow:0px 8px 20px rgba(17,107,93,0.20);}
+
+  .tempo-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;}
+  .tempo-row .val{font-size:.8rem;color:var(--on-surface-variant);font-weight:500;}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:9999px;background:var(--surface-low);outline:none;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:24px;height:24px;border-radius:50%;background:var(--secondary);cursor:pointer;box-shadow:0 4px 10px rgba(127,86,46,0.3);}
+  input[type=range]::-moz-range-thumb{width:24px;height:24px;border:none;border-radius:50%;background:var(--secondary);cursor:pointer;box-shadow:0 4px 10px rgba(127,86,46,0.3);}
+  .tempo-ends{display:flex;justify-content:space-between;margin-top:8px;font-size:.72rem;color:var(--on-surface-variant);}
+
+  .sound-row{display:flex;justify-content:space-between;align-items:center;}
+  .sound-row .name{font-weight:600;font-size:.95rem;}
+  .toggle{width:52px;height:30px;border-radius:9999px;background:var(--surface-low);position:relative;cursor:pointer;transition:background .2s;flex:none;}
+  .toggle.on{background:var(--primary);}
+  .toggle .knob{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 2px 6px rgba(0,0,0,.15);}
+  .toggle.on .knob{left:25px;}
+
+  .done{margin-top:24px;width:100%;font-family:'Inter',sans-serif;font-weight:600;font-size:1rem;color:var(--primary);
+    background:var(--surface-low);border:none;border-radius:9999px;padding:14px;cursor:pointer;}
+</style>
+</head>
+<body>
+  <video class="bgvid" id="bgA" playsinline></video>
+  <video class="bgvid" id="bgB" playsinline></video>
+  <div class="aurora" id="aurora"></div>
+  <div class="overlay"></div>
+
+  <div class="topbar">
+    <div class="eyebrow">🌿 Adempauze</div>
+    <button class="gear" id="gearBtn" aria-label="Instellingen">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="4" y1="8" x2="20" y2="8"/><line x1="4" y1="16" x2="20" y2="16"/>
+        <circle cx="9" cy="8" r="2.6" fill="var(--surface-lowest)"/><circle cx="15" cy="16" r="2.6" fill="var(--surface-lowest)"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="phase">
+    <div class="phase-label" id="phaseLabel">Klaar?</div>
+    <div class="phase-count" id="phaseCount">Tik op start</div>
+  </div>
+
+  <div class="stage">
+    <svg class="viz" id="svg" viewBox="0 0 360 200" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <radialGradient id="ballGrad" cx="38%" cy="32%" r="70%">
+          <stop offset="0%" stop-color="#5cc0ad"/><stop offset="60%" stop-color="#116b5d"/><stop offset="100%" stop-color="#0c574b"/>
+        </radialGradient>
+        <linearGradient id="waveGrad" gradientUnits="userSpaceOnUse" x1="30" y1="0" x2="330" y2="0">
+          <stop offset="0%" stop-color="#7f562e"/><stop offset="42%" stop-color="#116b5d"/>
+          <stop offset="72%" stop-color="#1f9e88"/><stop offset="100%" stop-color="#3fa18f"/>
+        </linearGradient>
+        <linearGradient id="edgeFade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="360" y2="0">
+          <stop offset="0" stop-color="#000"/><stop offset="0.09" stop-color="#fff"/>
+          <stop offset="0.91" stop-color="#fff"/><stop offset="1" stop-color="#000"/>
+        </linearGradient>
+        <mask id="edgeMask"><rect x="0" y="0" width="360" height="200" fill="url(#edgeFade)"/></mask>
+      </defs>
+      <line class="guide" x1="180" y1="30" x2="180" y2="170"></line>
+      <g mask="url(#edgeMask)">
+        <path id="wave" class="wave"></path>
+        <path id="wavePast" class="wave-past"></path>
+      </g>
+      <circle id="ballGlow" class="ball-glow" cx="180" r="20"></circle>
+      <circle id="ball" class="ball" cx="180" r="11"></circle>
+    </svg>
+  </div>
+
+  <div class="footer">
+    <button class="start" id="startBtn">Start</button>
+    <div class="cycles" id="cycles"></div>
+  </div>
+
+  <div class="backdrop" id="backdrop"></div>
+  <div class="sheet" id="sheet">
+    <div class="handle"></div>
+    <div class="sec-label">Techniek</div>
+    <div class="techniques" id="techniques">
+      <button class="tech active" data-key="box">Box 4·4·4·4</button>
+      <button class="tech" data-key="478">4·7·8</button>
+      <button class="tech" data-key="coherent">Coherent 5·5</button>
+    </div>
+    <div class="sec-label">Tempo</div>
+    <div class="tempo-row"><span class="val" id="tempoVal">normaal</span></div>
+    <input type="range" id="tempo" min="0.7" max="1.4" step="0.05" value="1">
+    <div class="tempo-ends"><span>sneller</span><span>rustiger</span></div>
+    <div class="sec-label">Thema</div>
+    <div class="techniques" id="themes"></div>
+    <div class="sec-label">Geluid</div>
+    <div class="sound-row">
+      <span class="name">Meditatieve gong</span>
+      <div class="toggle on" id="soundToggle"><span class="knob"></span></div>
+    </div>
+    <div class="sound-row" style="margin-top:16px;margin-bottom:8px;">
+      <span class="name">Volume achtergrondvideo</span>
+    </div>
+    <input type="range" id="bgVol" min="0" max="1" step="0.05" value="0.5">
+    <button class="done" id="doneBtn">Klaar</button>
+  </div>
+
+<script>
+  const PATTERNS = {
+    box:      { phases:[{label:"Adem in",dur:4,lvl:1},{label:"Vasthouden",dur:4,lvl:1},{label:"Adem uit",dur:4,lvl:0},{label:"Vasthouden",dur:4,lvl:0}]},
+    "478":    { phases:[{label:"Adem in",dur:4,lvl:1},{label:"Vasthouden",dur:7,lvl:1},{label:"Adem uit",dur:8,lvl:0}]},
+    coherent: { phases:[{label:"Adem in",dur:5,lvl:1},{label:"Adem uit",dur:5,lvl:0}]},
+  };
+
+  const W=360, TOP=44, BOT=156, XC=180, HALF=150;
+  const yLvl=l=>BOT-l*(BOT-TOP);
+  const ease=t=>-(Math.cos(Math.PI*t)-1)/2;
+  const lerp=(a,b,t)=>a+(b-a)*t;
+
+  const wave=document.getElementById('wave'), wavePast=document.getElementById('wavePast');
+  const ball=document.getElementById('ball'), ballGlow=document.getElementById('ballGlow');
+  const phaseLabel=document.getElementById('phaseLabel'), phaseCount=document.getElementById('phaseCount');
+  const cyclesEl=document.getElementById('cycles'), startBtn=document.getElementById('startBtn');
+  const tempo=document.getElementById('tempo'), tempoVal=document.getElementById('tempoVal');
+  const gearBtn=document.getElementById('gearBtn'), sheet=document.getElementById('sheet');
+  const backdrop=document.getElementById('backdrop'), doneBtn=document.getElementById('doneBtn');
+  const soundToggle=document.getElementById('soundToggle');
+  const bgA=document.getElementById('bgA'), bgB=document.getElementById('bgB');
+  const aurora=document.getElementById('aurora'), bgVol=document.getElementById('bgVol');
+
+  /* ====== THEMA'S (achtergrond) ======
+     src = bestandsnaam (mp4 naast dit bestand) of volledige URL. src:null = bewegende kleurgloed.
+     Voeg gerust thema's toe — ze verschijnen automatisch in het menu. */
+  const THEMES = [
+    {key:"flowers",    label:"Bloemenveld",  src:"flowerfield.mp4"},
+    {key:"stars",      label:"Sterrenhemel", src:"stars.mp4"},
+    {key:"underwater", label:"Onderwater",   src:"underwater.mp4"},
+    {key:"mix",        label:"Mix",          src:null},   // cycelt door alle video's
+    {key:"aurora",     label:"Kleurgloed",   src:null},   // donkere warme gloed
+  ];
+  const DEFAULT_THEME="flowers";
+
+  const XFADE=1000;                 // overvloeitijd in ms (= CSS opacity-transition)
+  const els=[bgA,bgB];
+  let cur=0, fading=false, videoReady=false, activeSrc=null;
+  let mixMode=false, mixList=[], mixIdx=0;
+
+  function prepare(el, src){ if(!el.src || el.src.indexOf(src)===-1){ el.src=src; el.load(); } }
+  function tweenVol(el, to){
+    const from=el.volume, start=performance.now();
+    (function step(now){
+      const k=Math.min(1,(now-start)/XFADE);
+      el.volume=Math.max(0,Math.min(1, from+(to-from)*k));
+      if(k<1) requestAnimationFrame(step);
+    })(performance.now());
+  }
+
+  function selectTheme(key){
+    const t=THEMES.find(x=>x.key===key); if(!t) return;
+    const wasVideo=videoReady;
+    if(t.key==='aurora'){                     // donkere warme gloed (geen video)
+      mixMode=false; activeSrc=null; videoReady=false; stopVideos();
+      els.forEach(e=>{e.classList.remove('show');e.style.display='none';});
+      aurora.style.display='block'; return;
+    }
+    mixMode=(t.key==='mix');
+    if(mixMode){ mixList=THEMES.filter(x=>x.src).map(x=>x.src); mixIdx=0; activeSrc=mixList[0]||null; }
+    else { activeSrc=t.src; }
+    if(!activeSrc){ aurora.style.display='block'; videoReady=false; return; } // geen video's beschikbaar
+    aurora.style.display='none';
+    els.forEach(e=>e.style.display='block');
+    videoReady=true;
+    prepare(els[cur], activeSrc); prepare(els[1-cur], activeSrc);
+    els[cur].classList.add('show');           // toon (eerste frame) als stille preview
+    if(running){ wasVideo ? crossfade(activeSrc) : startVideoLoop(); }
+  }
+  function loopNext(){                         // bij elke naadloze rondgang
+    if(mixMode && mixList.length>1){ mixIdx=(mixIdx+1)%mixList.length; activeSrc=mixList[mixIdx]; }
+    crossfade(activeSrc);
+  }
+
+  function startVideoLoop(){
+    if(!videoReady) return;
+    const a=els[cur];
+    a.currentTime=0; a.volume=parseFloat(bgVol.value); a.classList.add('show'); a.play().catch(()=>{});
+  }
+  function crossfade(toSrc){
+    if(fading || !videoReady) return;
+    fading=true;
+    const outEl=els[cur], inEl=els[1-cur];
+    prepare(inEl, toSrc);
+    inEl.currentTime=0; inEl.volume=0; inEl.classList.add('show'); inEl.play().catch(()=>{});
+    tweenVol(inEl, parseFloat(bgVol.value));
+    tweenVol(outEl, 0);
+    outEl.classList.remove('show');
+    setTimeout(()=>{ outEl.pause(); cur=1-cur; fading=false; }, XFADE);
+  }
+  els.forEach(el=>{
+    el.addEventListener('timeupdate',function(){
+      if(this!==els[cur]||fading||!this.duration) return;
+      if(this.duration-this.currentTime <= XFADE/1000+0.05) loopNext();
+    });
+    el.addEventListener('ended',function(){ if(this===els[cur]&&!fading) loopNext(); });
+  });
+  bgVol.addEventListener('input',()=>{ if(videoReady) els[cur].volume=parseFloat(bgVol.value); });
+  function stopVideos(){ els.forEach(e=>e.pause()); fading=false; }
+
+  // bouw thema-knoppen + zet standaard
+  function initThemes(){
+    const wrap=document.getElementById('themes');
+    THEMES.forEach(t=>{
+      const b=document.createElement('button');
+      b.className='tech'+(t.key===DEFAULT_THEME?' active':'');
+      b.textContent=t.label; b.dataset.theme=t.key;
+      wrap.appendChild(b);
+    });
+    wrap.addEventListener('click',e=>{
+      const btn=e.target.closest('.tech'); if(!btn) return;
+      wrap.querySelectorAll('.tech').forEach(x=>x.classList.remove('active'));
+      btn.classList.add('active'); selectTheme(btn.dataset.theme);
+    });
+    selectTheme(DEFAULT_THEME);
+  }
+
+
+  let current="box", running=false, raf=null, startTime=0, cycleCount=0, lastTickLabel=null;
+  let soundOn=true;
+
+  /* ---------- AUDIO (meditatieve gong, klikvrij) ---------- */
+  let ac=null, masterBus=null, reverbWet=null;
+  function makeReverb(ctx){
+    const len=Math.floor(ctx.sampleRate*3.6);
+    const buf=ctx.createBuffer(2,len,ctx.sampleRate);
+    for(let ch=0;ch<2;ch++){
+      const d=buf.getChannelData(ch);
+      for(let i=0;i<len;i++){ d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6); }
+    }
+    const c=ctx.createConvolver(); c.buffer=buf; return c;
+  }
+  function ensureAudio(){
+    if(ac) return;
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    masterBus=ac.createGain(); masterBus.gain.value=1;
+    const comp=ac.createDynamicsCompressor();        // vangt pieken van de zwevende tonen
+    comp.threshold.value=-10; comp.knee.value=22; comp.ratio.value=3; comp.attack.value=0.006; comp.release.value=0.28;
+    comp.connect(ac.destination);
+    masterBus.connect(comp);                          // dry
+    const rev=makeReverb(ac); reverbWet=ac.createGain(); reverbWet.gain.value=0.62;
+    masterBus.connect(rev); rev.connect(reverbWet); reverbWet.connect(comp); // wet
+  }
+  // kind: 'in' (voller/lager) of 'out' (lichter/hoger) — klankschaal met zweving
+  function playGong(kind){
+    if(!ac) return;
+    const t=ac.currentTime, isIn=(kind==='in');
+    const base   = isIn ? 174.61 : 261.63;                     // F3 vs C4
+    const parts  = isIn ? [1,2.43,3.96,5.62] : [1,2.76,5.40];  // inharmonisch, metaalachtig
+    const pg     = isIn ? [1,0.42,0.22,0.12] : [0.9,0.30,0.14];
+    const dur    = isIn ? 4.4 : 3.6;
+    const peak   = isIn ? 0.46 : 0.30;
+    const attack = 0.05;                                        // zachte zwelling i.p.v. aanslag
+
+    const env=ac.createGain();
+    env.gain.setValueAtTime(0.0001,t);
+    env.gain.linearRampToValueAtTime(peak,t+attack);
+    env.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+
+    // tremolo voor lichte "trilling"
+    const trem=ac.createGain(); trem.gain.value=1;
+    const lfo=ac.createOscillator(); lfo.type='sine'; lfo.frequency.value=isIn?5.2:6.2;
+    const lfoDepth=ac.createGain(); lfoDepth.gain.value=0.13;
+    lfo.connect(lfoDepth); lfoDepth.connect(trem.gain);
+    lfo.start(t); lfo.stop(t+dur+0.1);
+
+    const lp=ac.createBiquadFilter(); lp.type='lowpass';
+    lp.frequency.value=isIn?2300:3100; lp.Q.value=0.5;
+
+    env.connect(trem); trem.connect(lp); lp.connect(masterBus);
+
+    parts.forEach((p,i)=>{
+      const f=base*p;
+      const beat=(isIn?1.1:1.5)+i*0.8;                          // ontstemming in Hz → zweving
+      [-beat/2, beat/2].forEach(d=>{
+        const o=ac.createOscillator(); o.type='sine'; o.frequency.value=f+d;
+        const g=ac.createGain(); g.gain.value=pg[i]*0.5;
+        o.connect(g); g.connect(env);
+        o.start(t); o.stop(t+dur+0.1);
+      });
+    });
+  }
+
+  /* ---------- WAVE ---------- */
+  function segsFor(key){
+    const phases=PATTERNS[key].phases; let arr=[],t=0;
+    phases.forEach((ph,i)=>{const from=i===0?0:phases[i-1].lvl;
+      arr.push({t0:t,t1:t+ph.dur,from,to:ph.lvl,hold:from===ph.lvl,label:ph.label}); t+=ph.dur;});
+    return {arr,cycle:t};
+  }
+  let SEG=segsFor(current);
+  const mult=()=>parseFloat(tempo.value);
+
+  function level(s){
+    const c=SEG.cycle; let tc=((s%c)+c)%c;
+    for(const seg of SEG.arr){ if(tc<seg.t1){ if(seg.hold) return seg.to;
+      return lerp(seg.from,seg.to,ease((tc-seg.t0)/(seg.t1-seg.t0))); } } return 0;
+  }
+  function infoAt(s){
+    const c=SEG.cycle; let tc=((s%c)+c)%c;
+    for(const seg of SEG.arr){ if(tc<seg.t1) return {label:seg.label,count:Math.ceil((seg.t1-tc)*mult())+"s"}; }
+    return {label:SEG.arr[0].label,count:""};
+  }
+  function pps(){ return HALF/(SEG.cycle/2); }
+
+  function render(nowPat){
+    const v=pps(), y0=yLvl(level(nowPat)).toFixed(1);
+    let dPast=`M ${XC} ${y0}`, dFut=`M ${XC} ${y0}`;
+    for(let x=XC;x>=XC-HALF;x-=3){ const s=nowPat+(x-XC)/v; dPast+=` L ${x} ${yLvl(level(s)).toFixed(1)}`; } // links = verleden
+    for(let x=XC;x<=XC+HALF;x+=3){ const s=nowPat+(x-XC)/v; dFut +=` L ${x} ${yLvl(level(s)).toFixed(1)}`; } // rechts = toekomst
+    wave.setAttribute('d',dFut); wavePast.setAttribute('d',dPast);
+    const y=yLvl(level(nowPat)); ball.setAttribute('cy',y); ballGlow.setAttribute('cy',y);
+  }
+
+  function setLabel(label,count){ phaseLabel.textContent=label; phaseCount.textContent=count; }
+
+  function frame(now){
+    if(!running) return;
+    const patSec=((now-startTime)/1000)/mult();
+    const done=Math.floor(patSec/SEG.cycle);
+    if(done>cycleCount){ cycleCount=done; cyclesEl.textContent=cycleCount+" rondes voltooid"; }
+    render(patSec);
+    const info=infoAt(patSec);
+    if(info.label!==lastTickLabel){
+      if(soundOn && info.label==="Adem in") playGong('in');
+      else if(soundOn && info.label==="Adem uit") playGong('out');
+      lastTickLabel=info.label;
+    }
+    setLabel(info.label,info.count);
+    raf=requestAnimationFrame(frame);
+  }
+
+  function start(){
+    ensureAudio(); if(ac.state==='suspended') ac.resume();
+    startVideoLoop();
+    running=true; cycleCount=0; lastTickLabel=null; cyclesEl.textContent="";
+    startBtn.textContent="Stop"; startBtn.classList.add('running');
+    startTime=performance.now(); raf=requestAnimationFrame(frame);
+  }
+  function stop(){
+    running=false; if(raf)cancelAnimationFrame(raf);
+    stopVideos();
+    startBtn.textContent="Start"; startBtn.classList.remove('running');
+    phaseLabel.textContent="Klaar?"; phaseCount.textContent="Tik op start";
+    render(0);
+  }
+
+  startBtn.addEventListener('click',()=>running?stop():start());
+
+  /* settings sheet */
+  function openSheet(){ sheet.classList.add('open'); backdrop.classList.add('open'); }
+  function closeSheet(){ sheet.classList.remove('open'); backdrop.classList.remove('open'); }
+  gearBtn.addEventListener('click',openSheet);
+  backdrop.addEventListener('click',closeSheet);
+  doneBtn.addEventListener('click',closeSheet);
+
+  document.getElementById('techniques').addEventListener('click',e=>{
+    const btn=e.target.closest('.tech'); if(!btn) return;
+    document.querySelectorAll('.tech').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active'); current=btn.dataset.key; SEG=segsFor(current);
+    if(running) stop(); else render(0);
+  });
+  tempo.addEventListener('input',()=>{ const m=mult(); tempoVal.textContent=m<0.9?"sneller":m>1.1?"rustiger":"normaal"; });
+  soundToggle.addEventListener('click',()=>{ soundOn=!soundOn; soundToggle.classList.toggle('on',soundOn); });
+
+  render(0);
+  initThemes();
+
+  // PWA: registreer de service worker (alleen op http(s)/localhost, niet via file://)
+  if('serviceWorker' in navigator){
+    window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+  }
+</script>
+</body>
+</html>
